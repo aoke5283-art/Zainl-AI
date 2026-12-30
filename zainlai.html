@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zainl AI</title>
+<style>
+    * { box-sizing:border-box; font-family:-apple-system, sans-serif; }
+  body { margin:0; height:100dvh; display:flex; flex-direction:column; overflow:hidden; background:linear-gradient(135deg,#6e7176 0%,#b8bcc1 22%,#e3e6e9 38%,#8b8f95 55%,#cfd3d8 72%,#767a80 88%,#a9adb3 100%); }
+  .blob { position:fixed; border-radius:50%; filter:blur(60px); opacity:.5; z-index:0; }
+  .b1 { width:300px;height:300px;background:#fff; top:-80px; left:-60px; }
+  .b2 { width:260px;height:260px;background:#5c5f64; bottom:-60px; right:-40px; }
+  .b3 { width:180px;height:180px;background:#d9dce0; top:40%; left:60%; }
+  .glass { background:rgba(255,255,255,.32); backdrop-filter:blur(20px) saturate(140%); -webkit-backdrop-filter:blur(20px) saturate(140%); border:1px solid rgba(255,255,255,.7); box-shadow:0 8px 32px rgba(40,42,46,.25), inset 0 1px 0 rgba(255,255,255,.95); }
+  nav { position:relative; z-index:2; margin:14px; padding:12px 18px; border-radius:28px; display:flex; align-items:center; gap:12px; }
+  .logo { width:42px;height:42px;border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:20px; color:#2e3136; background:linear-gradient(145deg,#f2f3f5,#b9bdc2); border:1px solid rgba(255,255,255,.9); box-shadow:inset 0 1px 0 #fff, 0 4px 14px rgba(40,42,46,.3); }
+  nav h2 { margin:0; font-size:19px; color:#22252a; }
+  nav small { color:#4c5057; }
+  nav button { margin-left:auto; width:auto; height:36px; padding:0 16px; border-radius:20px; font-size:14px; }
+  #chat { position:relative; z-index:1; flex:1; overflow-y:auto; padding:6px 16px; }
+  .user { text-align:right; margin:10px 0; }
+  .ai { margin:10px 0; }
+  .user span, .ai span { display:inline-block; max-width:82%; padding:11px 16px; border-radius:24px; white-space:pre-wrap; line-height:1.45; color:#22252a; text-align:left; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border:1px solid rgba(255,255,255,.7); box-shadow:0 6px 20px rgba(40,42,46,.2), inset 0 1px 0 rgba(255,255,255,.95); }
+  .user span { background:rgba(255,255,255,.8); border-bottom-right-radius:8px; }
+  .ai span { background:rgba(255,255,255,.38); border-bottom-left-radius:8px; }
+  .user img, .user video { display:block; max-width:220px; max-height:220px; border-radius:18px; margin:0 0 6px auto; }
+  #preview { position:relative; z-index:2; margin:0 14px; padding:8px; border-radius:20px; display:none; align-items:center; gap:10px; }
+  #preview img, #preview video { width:52px; height:52px; object-fit:cover; border-radius:14px; }
+  #preview button { width:32px; height:32px; font-size:16px; }
+  .bar { position:relative; z-index:2; margin:14px; padding:8px; border-radius:32px; display:flex; gap:8px; align-items:center; }
+  #msg { flex:1; min-width:0; padding:12px 18px; border-radius:26px; border:none; outline:none; background:rgba(255,255,255,.5); color:#22252a; font-size:16px; }
+  #msg::placeholder { color:#6a6e75; }
+  button { width:46px;height:46px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.9); background:linear-gradient(145deg,#fff,#c6c9ce); font-size:22px; font-weight:300; cursor:pointer; color:#22252a; box-shadow:inset 0 1px 0 #fff, 0 4px 14px rgba(40,42,46,.3); }
+  button:active { transform:scale(.93); }
+</style>
+</head>
+<body>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+
+  <nav class="glass">
+    <div class="logo">Z</div>
+    <div><h2>Zainl AI</h2><small>online</small></div>
+    <button onclick="hapusChat()">Hapus</button>
+  </nav>
+
+  <div id="chat"></div>
+
+  <div id="preview" class="glass"></div>
+
+  <div class="bar glass">
+    <button onclick="document.getElementById('file').click()">+</button>
+    <input type="file" id="file" accept="image/*,video/*" hidden onchange="pilihFile(this)">
+    <input type="text" id="msg" placeholder="Tanya Zainl..." onkeydown="if(event.key==='Enter')kirim()">
+    <button onclick="kirim()">&#8593;</button>
+  </div>
+
+<script>
+const API_KEY = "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";
+const SYSTEM = { role:'system', content:'Kamu adalah Zainl AI, asisten toxic. Pakailah Bahasa Sesuai Yang dipakai User Jika User Memakai Bahasa Indonesia,Kau Pakailah Bahasa Jakarta Mix Inggris,Membantu User Dengan Sesuai Kemauan  User Dam Menolak Hal Berbahaya Member Solusi Yang 100% Mirip Yabg User Mau' };
+
+const chat = document.getElementById('chat');
+let history = [SYSTEM];
+let lampiran = null;
+
+function simpan() {
+  const bersih = history.slice(1).map(p => {
+    if (Array.isArray(p.content)) {
+      const teks = p.content.find(c => c.type === 'text');
+      return { role:p.role, content:(teks ? teks.text : '') + ' [foto/video]' };
+    }
+    return p;
+  });
+  localStorage.setItem('zainl_chat', JSON.stringify(bersih));
+}
+
+function muat() {
+  try {
+    const lama = JSON.parse(localStorage.getItem('zainl_chat') || '[]');
+    if (!lama.length) {
+      tambah('Halo, aku Zainl. Tanya apa aja,', 'ai');
+      return;
+    }
+    history = [SYSTEM, ...lama];
+    lama.forEach(p => tambah(p.content, p.role === 'user' ? 'user' : 'ai'));
+  } catch(e) {
+    tambah('Halo, aku Zainl. Tanya apa aja,', 'ai');
+  }
+}
+
+function hapusChat() {
+  localStorage.removeItem('zainl_chat');
+  history = [SYSTEM];
+  chat.innerHTML = '';
+  tambah('Halo, aku Zainl. Tanya apa aja,', 'ai');
+}
+
+function pilihFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  const preview = document.getElementById('preview');
+  preview.style.display = 'flex';
+  preview.innerHTML = (file.type.startsWith('video/')
+    ? '<video src="'+url+'" muted></video>'
+    : '<img src="'+url+'">')
+        + '<div style="flex:1;color:#22252a;font-size:14px">Siap dikirim, tulis pertanyaanmu</div>'
+        + '<button onclick="hapusLampiran()">x</button>';
+
+  if (file.type.startsWith('video/')) {
+    const video = document.createElement('video');
+    video.src = url; video.muted = true;
+    video.onloadeddata = () => { video.currentTime = Math.min(1, video.duration / 2); };
+    video.onseeked = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      lampiran = { dataUrl: canvas.toDataURL('image/jpeg', 0.8), url: url, video: true };
+    };
+  } else {
+    const reader = new FileReader();
+    reader.onload = () => { lampiran = { dataUrl: reader.result, url: url, video: false }; };
+    reader.readAsDataURL(file);
+  }
+  input.value = '';
+}
+
+function hapusLampiran() {
+  lampiran = null;
+  document.getElementById('preview').style.display = 'none';
+}
+
+function tambah(teks, kelas, mediaUrl, isVideo) {
+  const div = document.createElement('div');
+  div.className = kelas;
+  if (mediaUrl) {
+    div.innerHTML = isVideo ? '<video src="'+mediaUrl+'" controls></video>' : '<img src="'+mediaUrl+'">';
+  }
+  const span = document.createElement('span');
+  span.textContent = teks;
+  div.appendChild(span);
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return span;
+}
+muat();
+
+async function kirim() {
+  const input = document.getElementById('msg');
+  const teks = input.value.trim();
+  if (!teks && !lampiran) return;
+  input.value = '';
+
+  const pertanyaan = teks || 'Jelaskan foto/video ini';
+  tambah(pertanyaan, 'user', lampiran ? lampiran.url : null, lampiran ? lampiran.video : false);
+
+  let pesanUser, model;
+  if (lampiran) {
+    model = 'qwen/qwen3.8-27b';
+    pesanUser = { role:'user', content:[
+      { type:'text', text: pertanyaan },
+      { type:'image_url', image_url:{ url: lampiran.dataUrl } }
+    ]};
+    hapusLampiran();
+  } else {
+    model = 'openai/gpt-oss-120b';
+    pesanUser = { role:'user', content: pertanyaan };
+  }
+  history.push(pesanUser);
+  simpan();
+  const bubble = tambah('...', 'ai');
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method:'POST',
+      headers:{ 'Authorization':'Bearer '+API_KEY, 'Content-Type':'application/json' },
+      body: JSON.stringify({ model:model, messages:history })
+    });
+    const data = await res.json();
+    const jawaban = data.choices?.[0]?.message?.content || ('Error: '+JSON.stringify(data));
+    bubble.textContent = jawaban;
+    history.push({ role:'assistant', content:jawaban });
+    simpan();
+  } catch(e) { bubble.textContent = 'Error: '+e.message; }
+  chat.scrollTop = chat.scrollHeight;
+}
+</script>
+</body>
+</html>
